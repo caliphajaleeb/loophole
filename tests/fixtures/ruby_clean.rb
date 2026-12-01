@@ -84,3 +84,14 @@ http.verify_mode = OpenSSL::SSL::VERIFY_PEER
 OpenSSL::SSL::SSLContext.new.tap { |c| c.verify_mode = OpenSSL::SSL::VERIFY_PEER }
 # http.verify_mode = OpenSSL::SSL::VERIFY_NONE is an insecure example.
 example = 'http.verify_mode = OpenSSL::SSL::VERIFY_NONE'
+
+# PATH001: fixed literal paths stay silent, as does an interpolated
+# path built from an untainted value — and tainted *content* written
+# to a fixed path is not a path traversal.
+File.read('config.yml')
+File.open('/var/log/app.log', 'a') { |f| f.write('x') }
+IO.read('data.txt')
+send_file 'report.pdf'
+send_file('/tmp/report.pdf')
+File.read("config/#{APP_ENV}.yml")
+File.write('log.txt', params[:msg])

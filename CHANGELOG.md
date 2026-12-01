@@ -2,6 +2,18 @@
 
 All notable changes to Loophalt (formerly Loophole) are documented here.
 
+## Unreleased
+
+### Added
+
+- **PATH001 ported to Ruby (fixes #206)** — `File.read`/`File.open`/
+  `File.write`/`File.foreach`, `IO.read` and `send_file` (with or
+  without parens) now fire when the path argument is tainted or built
+  from user input via `#{...}` interpolation or an interpolated-string
+  variable. Only the first argument is treated as the path, so tainted
+  content written to a fixed path stays silent; `send_data` is
+  intentionally not a sink — it takes data, not a path.
+
 ## 1.4.0 — 2026-12-01
 
 ### Renamed

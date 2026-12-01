@@ -96,3 +96,16 @@ JWT.decode(token.to_s.strip, key, false)
 JWT.decode(token, key, true,
   algorithms: %w[HS256 none])
 JWT.encode(payload, nil, 'none')
+
+# PATH001: Ruby file sinks with a user-influenced path.
+fname = params[:file] # tainted
+data = File.read(fname) # PATH001 (tainted var)
+content = File.open(params[:path], 'r').read # PATH001 (direct source)
+IO.read(params[:doc]) # PATH001
+send_file params[:download] # PATH001 (paren-less)
+send_file(params[:report]) # PATH001
+File.write(params[:out], data) # PATH001 (tainted path)
+File.foreach(params[:list]) { |line| puts line } # PATH001
+File.read("uploads/#{params[:name]}") # PATH001 (interpolation)
+upath = "data/#{params[:id]}.txt" # formatted
+File.read(upath) # PATH001 (formatted var)

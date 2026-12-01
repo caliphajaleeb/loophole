@@ -2902,6 +2902,8 @@ FILE_SINKS = {
     "go": [r"(?:os|ioutil)\.(Open|OpenFile|ReadFile|WriteFile|Create)\s*\("],
     "php": [r"(?i)\b(file_get_contents|file_put_contents|fopen|readfile|"
             r"include|include_once|require|require_once)\s*\(?"],
+    "rb": [r"\b(?:File\.(?:read|open|write|foreach)|IO\.read)\b",
+           r"\bsend_file\b"],
 }
 
 
@@ -2918,9 +2920,51 @@ def rule_PATH001(ctx):
             args = call_args(line, re.escape(fname))
             if args is None:
                 # PHP allows paren-less: include $file; / require "x.php";
+                # Ruby does too: send_file params[:file] / File.read name.
                 rest = line[m.end():].strip().rstrip(";").strip()
                 args = rest if rest else None
-            if args is None or is_string_literal(args):
+            if args is None:
+                continue
+            if ctx.lang == "rb":
+                # Only the first argument is the path: File.write's
+                # second argument is content, send_file's extras are
+                # options — taint there is not a path traversal.
+                first = _first_arg(args).strip()
+                if _rb_interp_present(first):
+                    # "uploads/#{params[:name]}": interpolation builds
+                    # the path from code — flag it only when the
+                    # interpolated expression is actually tainted.
+                    taint_var, taint_src = _rb_interp_flow(ctx, first, i)
+                    if taint_var or taint_src:
+                        out.append(ctx.hit(
+                            "PATH001", "high",
+                            "File access with user-influenced path", i,
+                            "An attacker-controlled path reaches a file "
+                            "operation: read arbitrary files (/etc/passwd), "
+                            "overwrite code, or include remote/local "
+                            "payloads.",
+                            "Resolve against an allowlisted base directory "
+                            "(realpath + startswith check), reject '..' and "
+                            "absolute paths, map input through an allowlist.",
+                            taint=_taint_note(taint_var, taint_src,
+                                             fname + "()")))
+                        break
+                    continue
+                if first in ctx.formatted_asof(i):
+                    # path = "data/#{params[:id]}.txt" then File.read(path)
+                    out.append(ctx.hit(
+                        "PATH001", "high",
+                        "File access with user-influenced path", i,
+                        "An attacker-controlled path reaches a file "
+                        "operation: read arbitrary files (/etc/passwd), "
+                        "overwrite code, or include remote/local payloads.",
+                        "Resolve against an allowlisted base directory "
+                        "(realpath + startswith check), reject '..' and "
+                        "absolute paths, map input through an allowlist.",
+                        taint=_taint_note(None, None, fname + "()")))
+                    break
+                args = first
+            if is_string_literal(args):
                 continue
             taint_var, taint_src = ctx.flow(args, i)
             dynamic = (taint_var is not None or taint_src is not None
@@ -6906,7 +6950,7 @@ RULES = [
     ("CMD003", ("go",), rule_CMD003),
     ("CMD004", ("php",), rule_CMD004),
     ("CMD005", ("rb",), rule_CMD005),
-    ("PATH001", ("js", "py", "go", "php"), rule_PATH001),
+    ("PATH001", ("js", "py", "go", "php", "rb"), rule_PATH001),
     ("PATH002", ("js", "py", "go", "php"), rule_PATH002),
     ("PATH003", ("py",), rule_PATH003),
     ("RAND001", ("js",), rule_RAND001),
