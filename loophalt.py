@@ -313,6 +313,8 @@ LANG_BY_EXT = {
     ".php": "php", ".phtml": "php",
     ".rb": "rb", ".erb": "rb",  # ERB templates scanned as plain Ruby text
     ".rake": "rb", ".gemspec": "rb",    # plain Ruby under another name
+    ".vue": "js", ".svelte": "js",      # single-file components: only
+    # their <script> blocks are scanned (issue #146)
     ".cs": "cs",                          # C# (issue #42)
     ".rs": "rs",                        # Rust (issue #43)
     ".tf": "tf",                          # Terraform (IaC wave, 2026-12-01)
@@ -12812,7 +12814,57 @@ def scan_file(path, config=None, max_size_kb=None):
         lines = read_text(path).splitlines()
     except OSError:
         return []
+    if _is_sfc(path):
+        lines = _sfc_script_lines(lines)
     return scan_lines(path, lang, lines, config)
+
+
+_SFC_EXTS = frozenset({".vue", ".svelte"})
+_SFC_SCRIPT_OPEN = re.compile(r"<script\b[^>]*>", re.IGNORECASE)
+_SFC_SCRIPT_CLOSE = re.compile(r"</script\s*>", re.IGNORECASE)
+
+
+def _is_sfc(path):
+    """True for Vue / Svelte single-file components."""
+    return os.path.splitext(path)[1].lower() in _SFC_EXTS
+
+
+def _sfc_script_lines(lines):
+    """Keep only the <script> block contents of a .vue/.svelte file.
+
+    Template markup, styles and everything outside a <script> block
+    are blanked to spaces, so the returned list has exactly the same
+    length and line numbering as the input: findings point at the
+    real lines in the component file, snippets come from the original
+    lines, and column positions inside kept code stay exact. Several
+    <script> blocks (plain and `setup`, `lang="ts"`) are all kept;
+    an unclosed block runs to end of file. A `<script>` tag split
+    across lines is not recognised — keep such tags on one line.
+    """
+    out = []
+    in_script = False
+    for line in lines:
+        kept = [" "] * len(line)
+        i = 0
+        while i < len(line):
+            if in_script:
+                close = _SFC_SCRIPT_CLOSE.search(line, i)
+                if close is None:
+                    kept[i:] = line[i:]
+                    i = len(line)
+                else:
+                    kept[i:close.start()] = line[i:close.start()]
+                    i = close.end()
+                    in_script = False
+            else:
+                open_m = _SFC_SCRIPT_OPEN.search(line, i)
+                if open_m is None:
+                    i = len(line)
+                else:
+                    i = open_m.end()
+                    in_script = True
+        out.append("".join(kept))
+    return out
 
 
 def scan_lines(path, lang, lines, config=None):
@@ -14576,7 +14628,9 @@ def _scan_stdin(args):
     text = raw.decode(utf16_encoding(raw[:SKIP_SNIFF_BYTES]) or "utf-8",
                       errors="replace")
     lines = text.splitlines()
-    findings = scan_lines(display_path, lang, lines, config)
+    scan_input = (_sfc_script_lines(lines) if _is_sfc(display_path)
+                  else lines)
+    findings = scan_lines(display_path, lang, scan_input, config)
     return findings, plan, {"scanned": 1}, display_path, lines
 
 

@@ -336,6 +336,8 @@ EXPECTED = {
                    "SQLI007", "CMD007", "TLS001", "CRY001", "CRY002", "CRY006",
                    "PATH001", "PATH002", "REDOS001", "PERM001", "BIND001"},
     "Dockerfile_vuln": {"DOCK001", "DOCK002", "DOCK003", "DOCK004", "DOCK005"},
+    "vue_vuln.vue": {"EVAL001"},
+    "svelte_vuln.svelte": {"EVAL001"},
 }
 
 # Same rules must fire for the alternate extensions as for their .php counterpart.
@@ -347,7 +349,8 @@ CLEAN = ["js_clean.js", "ts_clean.ts", "ts_clean.mts", "php_clean.phtml", "py_cl
          "go_text_template_clean.go", "ruby_clean.rb", "ruby_clean.erb",
          "ruby_redirect_clean.rb", "tf_clean.tf", "k8s_clean.yaml",
          "cs_clean.cs",
-         "rs_clean.rs", "Dockerfile_clean"]
+         "rs_clean.rs", "Dockerfile_clean", "vue_clean.vue",
+         "svelte_clean.svelte"]
 
 # Rule x language firing matrix (issue #99). The EXPECTED lists above
 # are subset assertions: they cannot notice when a rule stops firing for
@@ -2277,6 +2280,22 @@ class TestFixtures(unittest.TestCase):
                     want, hit_line,
                     "ZIP001 hit the wrong line "
                     f"(want {want!r} on {hit_line!r}):\n{source}")
+
+    def test_vue_svelte_script_block_lines(self):
+        """Issue #146: EVAL001 in a .vue/.svelte <script> block fires at
+        the real line in the component file; template/markup lines that
+        merely mention the same sink stay silent."""
+        for name, expected_lines in (
+                ("vue_vuln.vue", {10, 11, 16}),
+                ("svelte_vuln.svelte", {3, 4})):
+            _code, findings = scan(os.path.join(FIX, name))
+            eval_lines = {f["line"] for f in findings
+                          if f["rule_id"] == "EVAL001"}
+            self.assertEqual(
+                eval_lines, expected_lines,
+                f"{name}: EVAL001 lines mismatch: "
+                f"missing {sorted(expected_lines - eval_lines)}, "
+                f"extra {sorted(eval_lines - expected_lines)}")
 
     def test_ruby_zip001_fixture_lines(self):
         """Issue #213: every ZIP001-marked line in ruby_vuln.rb fires
