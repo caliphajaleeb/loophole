@@ -6,6 +6,15 @@ All notable changes to Loophalt (formerly Loophole) are documented here.
 
 ### Added
 
+- **SSTI001 ported to Ruby (fixes #207)** — `ERB.new(...)` /
+  `ERB.new(...).result` and `render inline: ...` (paren or command
+  style) now fire when the template argument is tainted or
+  dynamically built from user input. A literal template that merely
+  interpolates a value stays clean, as do other `render` forms
+  (`:show`, `"name"`, `json:`, `plain:`), commented-out sinks, and
+  sinks named only inside a string literal. Ruby fixtures (`.rb`
+  and `.erb`) extended and covered by selftest.
+
 - **XPATH001 ported to Ruby (fixes #357)** — Nokogiri
   `.xpath()` / `.search()` / `.at_xpath()` / `.at()` with a user-controlled
   expression (tainted variable, direct source, `#{...}` interpolation, or

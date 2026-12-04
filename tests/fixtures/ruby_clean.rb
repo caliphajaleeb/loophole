@@ -213,3 +213,11 @@ escape(params[:name]).html_safe
 raw(%q{<b>hi</b>})
 # raw(params[:x]) in a comment must stay silent
 xss_example = "raw(params[:x])"
+
+# SSTI001: fixed templates stay clean — only the data varies.
+ERB.new("Hello #{params[:name]}").result # safe: literal template, data only
+ERB.new("<p>Welcome</p>").result(binding) # safe: literal template
+render inline: "<b>Hello</b>" # safe: literal template
+render :show # safe: fixed template name
+render "users/index" # safe: fixed template name
+example = 'render inline: params[:body]' # safe: quoted example

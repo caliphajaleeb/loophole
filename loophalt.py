@@ -9509,6 +9509,51 @@ def rule_SSTI001(ctx):
                     "Server-side template injection (input parsed as "
                     "template)", i, _SSTI_WHY, _SSTI_FIX))
         return out
+    elif ctx.lang == "rb":
+        text = "\n".join(ctx.lines)
+        if "ERB" not in text and "render" not in text:
+            return out
+        # _rb_call_args on comment-stripped lines (the EVAL004/SQLI005
+        # pattern), so <%= ... %> sinks in .erb templates are seen too.
+        # A sink named inside a string literal is skipped via _in_string
+        # (the _assign_match pattern), so a quoted example stays silent.
+        # Note: literal-stripping is NOT used here — _rb_string_spans
+        # misreads an ERB <%= tag as a %-literal and would blank the
+        # whole sink.
+        for i in range(1, len(ctx.lines) + 1):
+            code = _code_line(ctx.lines[i - 1], "rb")
+            hit = False
+            # ERB.new(<dynamic>).result — the template itself is the
+            # first argument; _dynamic_arg judges it. A literal template
+            # that merely interpolates a value stays silent: the
+            # template is fixed, only the data varies.
+            for _m, args in _rb_call_args(ctx, i, r"\bERB\.new"):
+                if _in_string(code, _m.start(), "rb"):
+                    continue
+                if _dynamic_arg(ctx, args, i):
+                    hit = True
+                    break
+            if not hit:
+                # render inline: <dynamic> — paren or command style.
+                # Only the inline: value is the template; other render
+                # forms (:show, "name", json:, plain:) name fixed
+                # templates and are not sinks.
+                for _m, args in _rb_call_args(ctx, i, r"\brender\b"):
+                    if _in_string(code, _m.start(), "rb"):
+                        continue
+                    m_inline = re.search(r"\binline\s*:\s*(.+)", args)
+                    if not m_inline:
+                        continue
+                    value = _first_arg(m_inline.group(1)).strip()
+                    if _dynamic_arg(ctx, value, i):
+                        hit = True
+                        break
+            if hit:
+                out.append(ctx.hit(
+                    "SSTI001", "high",
+                    "Server-side template injection (input used as "
+                    "template)", i, _SSTI_WHY, _SSTI_FIX))
+        return out
     else:
         sinks = _SSTI_SINKS[ctx.lang]
     for i, line in enumerate(ctx.lines, 1):
@@ -11638,7 +11683,7 @@ RULES = [
     ("LOG001", ("js", "py", "go", "php", "rb"), rule_LOG001),
     ("LDAP001", ("js", "py", "php", "rb"), rule_LDAP001),
     ("HDR001", ("js", "py", "go", "php"), rule_HDR001),
-    ("SSTI001", ("js", "py", "go", "php"), rule_SSTI001),
+    ("SSTI001", ("js", "py", "go", "php", "rb"), rule_SSTI001),
     ("COOKIE001", ("js", "py", "php"), rule_COOKIE001),
     ("RAND004", ("php",), rule_RAND004),
     ("RAND005", ("rb",), rule_RAND005),

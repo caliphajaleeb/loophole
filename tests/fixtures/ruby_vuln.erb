@@ -14,3 +14,5 @@
 <%= name.html_safe %> <%# XSS007 %>
 <%= raw(user.bio) %> <%# XSS007 %>
 <%= user.bio.html_safe %> <%# XSS007 %>
+<%= ERB.new(params[:tpl]).result %>
+<%= render inline: params[:body] %>

@@ -6,3 +6,4 @@
 <%= "<b>hi</b>".html_safe %>
 <%= raw(escape(params[:name])) %>
 <%= params[:name] %>
+<%= ERB.new("Hello #{params[:name]}").result %>
