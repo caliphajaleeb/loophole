@@ -426,3 +426,12 @@ import ctypes
 ctypes.CDLL(request.args.get("lib"))  # LIB001
 user_lib = request.form["lib"]  # tainted
 ctypes.cdll.LoadLibrary(user_lib)  # LIB001
+
+# --- Issue #359: DISP001 ported to Python ---
+disp_method = request.args.get("method")
+result = getattr(obj, disp_method)()  # DISP001
+setattr(obj, request.args.get("attr"), value)  # DISP001
+disp_name = getattr(user, "display_name")
+disp_handler = getattr(handler, "list_items")
+getattr(obj, "del_" + request.args.get("suffix"))  # DISP001
+getattr(obj, f"run_{request.args.get('op')}")  # DISP001

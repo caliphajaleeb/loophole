@@ -194,7 +194,10 @@ VERSION = "1.4.0"
 # v63: DBG001 now checks C# files (issue #783), so a previously silent
 # unconditional UseDeveloperExceptionPage() call is now reported and
 # caches need rescanning.
-CACHE_VERSION = 63
+# v64: DISP001 now checks Python files (issue #359), so previously silent
+# getattr / setattr calls with a user-controlled attribute name are now
+# reported and caches need rescanning.
+CACHE_VERSION = 64
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -7314,7 +7317,9 @@ def rule_EVAL004(ctx):
 
 # ---------------------------------------------------------------------------
 # DISP001 — Ruby dynamic dispatch: send / public_send / __send__ /
-# constantize on user-controlled input
+# constantize on user-controlled input; PHP call_user_func /
+# variable method calls / variable variables; Python getattr / setattr
+# with a user-controlled attribute name
 # ---------------------------------------------------------------------------
 
 def _rb_allowlist_hit(code, name):
@@ -7380,7 +7385,42 @@ def rule_DISP001(ctx):
     public_send / __send__ with a tainted method name, and
     String#constantize on a tainted class name. PHP: call_user_func /
     call_user_func_array with a tainted callable, variable method calls
-    ($obj->$method()), and variable variables ($$var / ${$var})."""
+    ($obj->$method()), and variable variables ($$var / ${$var}).
+    Python: getattr / setattr with a tainted attribute name."""
+    if ctx.lang == "py":
+        out = []
+        # getattr(obj, name) / setattr(obj, name, value) with a
+        # user-controlled attribute name. A literal name
+        # (getattr(obj, "name")) is safe; a tainted variable, a direct
+        # source, or a dynamically built name (f-string / % /
+        # concatenation with user input) is not. Method calls
+        # (obj.getattr(...)) are not the builtin and are skipped by the
+        # lookbehind, as in the PHP branch.
+        for i, line in enumerate(ctx.lines, 1):
+            for callee, args in _py_call_args_guarded(
+                    ctx, i, r"(?<![\w.])(getattr|setattr)"):
+                name = callee.rstrip("(").strip().lstrip(".")
+                parts = _split_top_level_args(args)
+                if len(parts) < 2:
+                    continue
+                attr = parts[1].strip()
+                if not attr or is_single_string_literal(attr):
+                    continue
+                taint_var, taint_src = ctx.flow(attr, i)
+                if taint_var is None and taint_src is None:
+                    continue
+                out.append(ctx.hit(
+                    "DISP001", "high",
+                    f"{name}() with user-controlled attribute name", i,
+                    f"{name}() turns a string into an attribute access, "
+                    "so a user-controlled attribute name hands the "
+                    "attacker every attribute on the object — including "
+                    "private and dunder ones.",
+                    "Only dispatch attribute names from an allowlist, "
+                    "or map the input to a fixed set of attributes.",
+                    taint=_taint_note(taint_var, taint_src,
+                                     f"{name}()")))
+        return out
     if ctx.lang == "php":
         out = []
         for i, line in enumerate(ctx.lines, 1):
@@ -16358,7 +16398,7 @@ RULES = [
     ("DESER003", ("rb",), rule_DESER003),
     ("DESER004", ("cs",), rule_DESER004),
     ("MASS001", ("rb", "py", "go"), rule_MASS001),
-    ("DISP001", ("rb", "php"), rule_DISP001),
+    ("DISP001", ("rb", "php", "py"), rule_DISP001),
     ("SEC006", ("js", "py", "go", "php", "rb", "cs", "rs",
                 "tf", "yaml", "docker"), rule_SEC006),
     ("SEC007", ("py", "js"), rule_SEC007),
@@ -16881,6 +16921,15 @@ CATALOGUE_TEXT = {
                "attacker-controlled.",
         "fix": "Use JSON for untrusted data; never Marshal.load anything you "
                "did not produce yourself.",
+    },
+    "DISP001": {
+        "title": "Dynamic dispatch on user-controlled input",
+        "why": "Dynamic dispatch turns a string into a method call or "
+               "attribute access, so a user-controlled name hands the "
+               "attacker every method or attribute on the object — "
+               "including private and destructive ones.",
+        "fix": "Only dispatch names from an allowlist, or map the input "
+               "to a fixed set of names.",
     },
 }
 def _load_all_rule_meta():

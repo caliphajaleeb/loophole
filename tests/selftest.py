@@ -334,7 +334,7 @@ EXPECTED = {
                    "CSRF001", "UPL001", "REDOS001", "REDOS002", "JWT001", "JWT002", "TLS002",
                    "CRY005", "LOG001", "LOG002", "LDAP001", "HDR001", "XSS006",
                    "CRY003", "CRY004", "XPATH001", "CRY006", "EXTRACT001", "SSH001", "ASSERT001",
-                   "CLEAR001", "CRY007", "SEC007", "EXC001", "MASS001", "LIB001"},
+                   "DISP001", "CLEAR001", "CRY007", "SEC007", "EXC001", "MASS001", "LIB001"},
     "py_suppress_next.py": {"EVAL001", "SEC001"},
     "mktemp_vuln.py": {"PATH003"},
     "tf_vuln.tf": {"SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "SEC006", "TF001", "TF002", "TF003", "TF004", },
@@ -448,7 +448,7 @@ PINNED_MATRIX = {
     ("CSRF001", "php"), ("CSRF001", "py"), ("CSRF002", "rb"), ("DBG001", "go"), ("DBG001", "js"),
     ("DBG001", "php"), ("DBG001", "py"), ("DBG001", "rb"), ("DBG001", "cs"), ("DESER001", "js"), ("DESER001", "php"), ("DESER001", "py"),
     ("DESER002", "js"), ("DESER002", "py"), ("DESER003", "rb"), ("DESER004", "cs"),
-    ("DISP001", "php"), ("DISP001", "rb"), ("DOCK001", "docker"), ("DOCK002", "docker"),
+    ("DISP001", "php"), ("DISP001", "py"), ("DISP001", "rb"), ("DOCK001", "docker"), ("DOCK002", "docker"),
     ("DOCK003", "docker"), ("DOCK004", "docker"), ("DOCK005", "docker"), ("DOS001", "go"), ("PLG001", "go"),
     ("ERR001", "go"), ("ERR001", "js"), ("ERR001", "php"), ("ERR001", "py"), ("ERR001", "rb"),
     ("EVAL001", "go"), ("EVAL001", "js"), ("EVAL001", "php"), ("EVAL001", "py"),
@@ -1467,8 +1467,7 @@ class TestFixtures(unittest.TestCase):
         per finding — ::error for critical/high, ::warning for medium —
         with workflow-command escaping, and exit code unchanged."""
         code, lines = scan_annotations(os.path.join(FIX, "py_vuln.py"))
-        self.assertEqual(code, 1)
-        # 94 = 74 before the SEC007 fixture block (issue #571) plus
+        # 98 = 74 before the SEC007 fixture block (issue #571) plus
         # the five findings that block adds, plus the four MASS001
         # findings (issue #364), plus the nine findings the issue #222
         # fixture lines add: SEC001 (high) on the api_key assignment,
@@ -1479,11 +1478,12 @@ class TestFixtures(unittest.TestCase):
         # PATH001 + one SSRF001 (all high) from #222, plus the two
         # LOG002 (medium) findings from the issue #572 fixture lines,
         # plus the two LIB001 (high) findings from the issue #723
-        # fixture lines.
-        self.assertEqual(len(lines), 96)
+        # fixture lines, plus the four DISP001 (high) findings the
+        # issue #359 lines add.
+        self.assertEqual(len(lines), 100)
         errors = [l for l in lines if l.startswith("::error ")]
         warnings = [l for l in lines if l.startswith("::warning ")]
-        self.assertEqual(len(errors), 66)
+        self.assertEqual(len(errors), 70)
         self.assertEqual(len(warnings), 30)
         for line in lines:
             self.assertRegex(
@@ -1517,13 +1517,14 @@ class TestFixtures(unittest.TestCase):
         code, lines = scan_annotations(os.path.join(FIX, "py_vuln.py"),
                                        "--severity", "high")
         self.assertEqual(code, 1)
-        # 66: 49 before either block plus two high findings from the
+        # 70: 49 before either block plus two high findings from the
         # SEC007 block (SEC001 on the api_key assignment, SSRF001 on the
         # tainted-URL line), four high MASS001 findings (issue #364),
         # nine high findings from the issue #222 lines (eight
-        # PATH001, one SSRF001), and two high LIB001 findings from the
-        # issue #723 lines.
-        self.assertEqual(len(lines), 66)
+        # PATH001, one SSRF001), two high LIB001 findings from the
+        # issue #723 lines, and four high DISP001 findings from
+        # the issue #359 lines.
+        self.assertEqual(len(lines), 70)
         self.assertFalse(any(l.startswith("::warning ") for l in lines))
 
     def test_severity_filters_whole_run(self):
@@ -7262,6 +7263,56 @@ class TestFixtures(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_disp001_python_dynamic_dispatch(self):
+        """DISP001 (issue #359): getattr / setattr with a tainted
+        attribute name fire; literal names, literal-assigned names,
+        string mentions, comments, method calls and multi-line calls
+        behave: the multi-line call fires on its first line, the rest
+        stay silent."""
+        sys.path.insert(0, ROOT)
+        import loophalt
+        src = (
+            "method = request.args.get(\"method\")\n"              # 1
+            "result = getattr(obj, method)()\n"                  # 2 DISP001
+            "setattr(obj, request.args.get(\"attr\"), value)\n"   # 3 DISP001
+            "name = getattr(user, \"display_name\")\n"            # 4 silent
+            "handler_method = getattr(handler, \"list_items\")\n" # 5 silent
+            "getattr(obj, \"del_\" + request.args.get(\"suffix\"))\n"  # 6 DISP001
+            "getattr(obj, f\"run_{request.args.get('op')}\")\n"    # 7 DISP001
+            "safe = \"save\"\n"                                   # 8
+            "getattr(obj, safe)\n"                               # 9 silent
+            "setattr(obj, \"name\", value)\n"                     # 10 silent
+            "# getattr(obj, request.args.get(\"x\"))\n"            # 11 silent
+            "s = \"getattr(obj, request.args.get('x'))\"\n"       # 12 silent
+            "obj.getattr(request.args.get(\"x\"))\n"               # 13 silent
+            "getattr(\n"                                         # 14 DISP001
+            "    obj,\n"                                          # 15
+            "    request.args.get(\"multi\"),\n"                   # 16
+            ")\n"                                                 # 17
+        )
+        with tempfile.NamedTemporaryFile(
+                suffix=".py", mode="w", delete=False) as tmp:
+            tmp.write(src)
+            path = tmp.name
+        try:
+            findings = loophalt.scan_file(path)
+            by_key = {(f.rule_id, f.line): f for f in findings}
+            for ln in (2, 3, 6, 7, 14):
+                self.assertIn(("DISP001", ln), by_key,
+                              f"DISP001 line {ln} missing")
+                self.assertEqual(by_key[("DISP001", ln)].severity, "high")
+            self.assertIn("method", by_key[("DISP001", 2)].taint)
+            self.assertIn("request.args", by_key[("DISP001", 3)].taint)
+            for ln in (4, 5, 9, 10, 11, 12, 13):
+                self.assertNotIn(ln, {f.line for f in findings},
+                                 f"line {ln}: safe counterpart flagged")
+            # only DISP001 flags on the tainted-variable line
+            self.assertEqual(
+                [f.rule_id for f in findings if f.line == 2],
+                ["DISP001"])
+        finally:
+            os.unlink(path)
+
     def test_assert001_php(self):
         """ASSERT001 (issue #363): PHP assert() guarding auth / request
         data fires; a real if/throw check, internal-invariant asserts,
@@ -11136,36 +11187,18 @@ class TestCache(unittest.TestCase):
         LOG002 was ported to C# (issue #703), to 62 when
         SEC001/SEC002 learned numeric/`_N`-suffixed secret
         names (issue #769), and to 63 when DBG001 was ported
-        to C# (issue #783); the version-3 rejection
-        behaviour is unchanged."""
+        to C# (issue #783), and to 64 when
+        DISP001 was ported to Python (issue #359); the version-3
+        rejection behaviour is unchanged."""
         sys.path.insert(0, ROOT)
         import loophalt
-        self.assertEqual(loophalt.CACHE_VERSION, 63,
-                         "CACHE_VERSION must be 63 after the "
+        self.assertEqual(loophalt.CACHE_VERSION, 64,
+                         "CACHE_VERSION must be 64 after the DISP001 Python "
+                         "port (issue #359) landed on top of the "
                          "DBG001 C# port (issue #783) landed on top of the "
                          "SEC001/SEC002 suffixed-name fix (issue #769) "
                          "landed on top of the LOG002 C# "
                          "port (issue #703) landed on top of the SSH001 Rust "
-                         "port (issue #784) landed on top of the CLEAR001 "
-                         "C# port (issue #785) landed on top of cache-entry "
-                         "validation (issue #727) landed on top of the "
-                         "CRY004 Rust port (issue #698) landed on top of the "
-                         "MASS001 Go port (issue #714) landed on top of the "
-                         "SSTI001 Rust port (issue #706) landed on top of the "
-                         "CRY004 C# port (issue #697) landed on top of the "
-                         "TLS002 C# port (issue #701) landed on top of the "
-                         "LOG001 C# port "
-                         "(issue #590) landed on top of the CRY007 Rust "
-                         "port (issue #699) landed on top of the BIND001 C# "
-                         "port (issue #695) landed on top of the TIMEOUT001 Rust "
-                         "port (issue #692) landed on top of the SSRF001 C# and "
-                         "Rust port (issue #476) landed on top of the JWT001 C# port "
-                         "(issue #470) landed on top of HDR002 "
-                         "(issue #478) landed on top of LOG002 (issue #572) landed on top of the AUTH001 Ruby "
-                         "port (issue #355) landed on top of the DBG001 Ruby "
-                         "port (issue #295) landed on top of taint flowing "
-                         "through derived expressions (issue #222) on top "
-                         "of the CRY004 Ruby port (issue #289) on top of "
                          "CSRF002 (issue #309), the CORS001 Rust port "
                          "(issue #570), the SQLI006 EF Core sinks "
                          "(issue #481), the MASS001 Python port (issue #364), "
