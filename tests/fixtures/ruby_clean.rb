@@ -362,3 +362,17 @@ raw(escape(params[:name])) # safe: escaped first
 escape(params[:name]).html_safe # safe: escaped first
 # raw(params[:x]) in a comment must stay silent
 example = "raw(params[:x])" # safe: sink named inside a string
+
+# --- Issue #854: HDR002 ported to Ruby ---
+# Strong header values stay silent: a one-year HSTS max-age, a CSP
+# without 'unsafe-*', and X-Frame-Options DENY — in a Rails
+# controller, so the gate is exercised, not skipped.
+class ApplicationController < ActionController::Base
+  before_action :set_headers
+
+  def set_headers
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Content-Security-Policy"] = "default-src 'self'"
+    response.headers["X-Frame-Options"] = "DENY"
+  end
+end

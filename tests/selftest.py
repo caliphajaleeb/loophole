@@ -370,7 +370,7 @@ EXPECTED = {
     "v2_vuln.go": {"SSTI001", "CORS002", "CMP001", "XSS005", "HDR002"},
     "ruby_vuln.rb": {"SEC006", "CMD005", "EVAL004", "EVAL007", "SQLI005", "DESER003", "RAND005", "CRY001", "CRY002", "MASS001",
                      "DISP001", "REDIR001", "CLEAR001", "TLS001", "JWT002", "PATH001", "ERR001", "LDAP001", "TLS002", "TLS003", "CRLF001",
-                     "SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "CRY004", "CRY006", "CRY007", "REDOS001", "ZIP001", "LOG001", "LOG002", "SSRF001", "XPATH001", "XSS007", "REDOS002", "TIMEOUT001", "UPL001", "BIND001", "SSTI001", "CORS002", "CSRF002", "DBG001", "AUTH001", "CMP001", "SEC007", "COOKIE001", "XSS005"},
+                     "SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "CRY004", "CRY006", "CRY007", "REDOS001", "ZIP001", "LOG001", "LOG002", "SSRF001", "XPATH001", "XSS007", "REDOS002", "TIMEOUT001", "UPL001", "BIND001", "SSTI001", "CORS002", "CSRF002", "DBG001", "AUTH001", "CMP001", "SEC007", "COOKIE001", "XSS005", "HDR002"},
     "ruby_vuln.erb": {"CMD005", "SQLI005", "EVAL004", "DESER003", "RAND005", "XSS007", "SSTI001", "MASS001", "XSS005"},    "cs_vuln.cs": {"CRY004", "CRY005", "SEC006", "CMD006", "SQLI006", "XSS008", "DESER004", "TLS005", "LOG001",
                    "SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "CRY001", "CRY002", "CRY003",
                    "CRY006", "CRY007", "AUTH001", "NOSQL001", "HDR001", "EXC001", "LDAP001", "UPL001", "PATH002", "REDIR001", "JWT001", "SSRF001", "BIND001", "JWT002", "TIMEOUT001", "XPATH001", "XXE001", "TLS002", "CLEAR001", "LOG002", "CMP001", "DBG001", "CRLF001", "ZIP001", "PERM001", "DESER001", "ASSERT001", "DISP001", "XSS005"},
@@ -460,7 +460,7 @@ PINNED_MATRIX = {
     ("EVAL006", "py"), ("EVAL007", "rb"), ("EVAL008", "js"), ("EVAL009", "php"), ("LIB001", "py"), ("EXC001", "cs"), ("EXC001", "go"), ("EXC001", "js"), ("EXC001", "php"), ("EXC001", "py"), ("EXTRACT001", "js"), ("EXTRACT001", "py"),
     ("HDR001", "go"), ("HDR001", "js"), ("HDR001", "php"), ("HDR001", "py"),
     ("HDR001", "cs"), ("HDR001", "rs"),
-    ("HDR002", "go"), ("HDR002", "js"), ("HDR002", "py"), ("HDR002", "php"), ("JWT001", "cs"), ("JWT001", "go"), ("JWT001", "js"), ("JWT001", "php"), ("JWT001", "py"),
+    ("HDR002", "go"), ("HDR002", "js"), ("HDR002", "py"), ("HDR002", "php"), ("HDR002", "rb"), ("JWT001", "cs"), ("JWT001", "go"), ("JWT001", "js"), ("JWT001", "php"), ("JWT001", "py"),
      ("JWT001", "rs"),
     ("JWT002", "go"), ("JWT002", "js"), ("JWT002", "php"), ("JWT002", "py"),
     ("JWT002", "rb"), ("KUB001", "yaml"), ("KUB002", "yaml"), ("KUB003", "yaml"),
@@ -3263,6 +3263,124 @@ class TestFixtures(unittest.TestCase):
             "<?php\n"
             "header('Location: /dashboard');\n"), [],
             "a Location: redirect alone must stay silent")
+
+    def test_issue854_hdr002_ruby_weak_header_values(self):
+        """Issue #854: HDR002 ported to Ruby — a Rails controller
+        setting a security header with a weak value fires (medium):
+        an HSTS max-age below one year (or missing entirely), a CSP
+        containing 'unsafe-inline' / 'unsafe-eval', and an
+        X-Frame-Options value other than DENY / SAMEORIGIN. Strong
+        values, a weak value named only in a comment, a value held in
+        a variable, and a file that is not a Rails controller stay
+        silent. Ruby gates on a class inheriting ApplicationController
+        / ActionController::Base, and the three weak-value checks are
+        reused as-is."""
+        sys.path.insert(0, ROOT)
+        import loophalt
+
+        def hdr002(source):
+            with tempfile.NamedTemporaryFile(
+                    suffix=".rb", mode="w", delete=False) as tmp:
+                tmp.write(source)
+                path = tmp.name
+            try:
+                return [f for f in loophalt.scan_file(path)
+                        if f.rule_id == "HDR002"]
+            finally:
+                os.unlink(path)
+
+        # The issue's acceptance fixture: exactly one finding on the
+        # weak HSTS line — and HDR001 stays silent, since headers
+        # are present.
+        weak_rb = (
+            "class ApplicationController < ActionController::Base\n"
+            "  before_action :set_headers\n"
+            "\n"
+            "  def set_headers\n"
+            "    response.headers[\"Strict-Transport-Security\"] = "
+            "\"max-age=60\"\n"
+            "  end\n"
+            "end\n")
+        hits = hdr002(weak_rb)
+        self.assertEqual(len(hits), 1,
+                         "the issue fixture must fire HDR002 once")
+        self.assertEqual({h.line for h in hits}, {5},
+                         "HDR002 must report on the weak-header line")
+        self.assertTrue(all(h.severity == "medium" for h in hits))
+        # All three weak values fire, one per line.
+        hits = hdr002(
+            "class ApplicationController < ActionController::Base\n"
+            "  before_action :set_headers\n"
+            "\n"
+            "  def set_headers\n"
+            "    response.headers[\"Strict-Transport-Security\"] = "
+            "\"max-age=60\"\n"
+            "    response.headers[\"Content-Security-Policy\"] = "
+            "\"default-src 'self' 'unsafe-inline'\"\n"
+            "    headers[\"X-Frame-Options\"] = \"ALLOWALL\"\n"
+            "  end\n"
+            "end\n")
+        self.assertEqual(len(hits), 3,
+                         "the three weak headers must each fire once")
+        self.assertEqual({h.line for h in hits}, {5, 6, 7},
+                         "HDR002 must report on the weak-header lines")
+        # Strong values stay silent.
+        self.assertEqual(hdr002(
+            "class ApplicationController < ActionController::Base\n"
+            "  before_action :set_headers\n"
+            "\n"
+            "  def set_headers\n"
+            "    response.headers[\"Strict-Transport-Security\"] = "
+            "\"max-age=31536000; includeSubDomains\"\n"
+            "    response.headers[\"Content-Security-Policy\"] = "
+            "\"default-src 'self'\"\n"
+            "    response.headers[\"X-Frame-Options\"] = \"DENY\"\n"
+            "  end\n"
+            "end\n"), [],
+            "strong header values must stay silent")
+        # X-Frame-Options SAMEORIGIN is strong; an HSTS value with no
+        # max-age fires; a commented-out weak value and a variable
+        # value stay silent.
+        self.assertEqual(len(hdr002(
+            "class ApplicationController < ActionController::Base\n"
+            "  before_action :set_headers\n"
+            "\n"
+            "  def set_headers\n"
+            "    response.headers[\"X-Frame-Options\"] = \"SAMEORIGIN\"\n"
+            "    response.headers[\"Strict-Transport-Security\"] = "
+            "\"includeSubDomains\"\n"
+            "  end\n"
+            "end\n")), 1,
+            "SAMEORIGIN must stay silent and a missing max-age must fire")
+        self.assertEqual(hdr002(
+            "class ApplicationController < ActionController::Base\n"
+            "  before_action :set_headers\n"
+            "\n"
+            "  def set_headers\n"
+            "    # response.headers[\"Content-Security-Policy\"] = "
+            "\"default-src 'self' 'unsafe-inline'\"\n"
+            "    response.headers[\"Strict-Transport-Security\"] = hsts\n"
+            "  end\n"
+            "end\n"), [],
+            "a commented-out weak value and a variable value must "
+            "stay silent")
+        # Not a Rails controller: the same weak headers stay silent.
+        self.assertEqual(hdr002(
+            "def set_headers(response)\n"
+            "  response.headers[\"Strict-Transport-Security\"] = "
+            "\"max-age=60\"\n"
+            "  response.headers[\"Content-Security-Policy\"] = "
+            "\"default-src 'self' 'unsafe-inline'\"\n"
+            "end\n"), [],
+            "weak headers outside a Rails controller must stay silent")
+        # A controller inheriting ApplicationController counts too.
+        self.assertEqual(len(hdr002(
+            "class UsersController < ApplicationController\n"
+            "  def index\n"
+            "    headers[\"X-Frame-Options\"] = \"ALLOWALL\"\n"
+            "  end\n"
+            "end\n")), 1,
+            "a controller inheriting ApplicationController must fire")
 
     def test_issue368_dos001_unbounded_body_read(self):
         """Issue #368: DOS001 — io.ReadAll / ioutil.ReadAll on a
@@ -12626,11 +12744,13 @@ class TestCache(unittest.TestCase):
         (issue #851), and to 90 when
         CLEAR001 was ported to Rust (issue #840), and to 91 when DISP001 was ported to C#
         (issue #846), and to 92 when XSS005 was ported to C#
-        (issue #848); the version-3 rejection behaviour is unchanged."""
+        (issue #848), and to 96 when HDR002 was ported to Ruby
+        (issue #854); the version-3
+        rejection behaviour is unchanged."""
         sys.path.insert(0, ROOT)
         import loophalt
-        self.assertEqual(loophalt.CACHE_VERSION, 92,
-                         "CACHE_VERSION must be 92 after the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
+        self.assertEqual(loophalt.CACHE_VERSION, 96,
+                         "CACHE_VERSION must be 96 after the HDR002 Ruby port (issue #854) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
                          "(issue #853) landed on top of the XSS005 Ruby port "
                          "(issue #847) landed on top of the SES001 addition "
                          "(issue #720) landed on top of the PERM001 C# port "

@@ -394,6 +394,20 @@ class UsersController < ApplicationController
   end
 end
 
+# --- Issue #854: HDR002 ported to Ruby ---
+# Security headers set with weak values in a Rails controller: an
+# HSTS max-age below one year, a CSP with 'unsafe-inline', and an
+# X-Frame-Options value other than DENY / SAMEORIGIN.
+class ApplicationController < ActionController::Base
+  before_action :set_headers
+
+  def set_headers
+    response.headers["Strict-Transport-Security"] = "max-age=60" # HDR002 (short max-age)
+    response.headers["Content-Security-Policy"] = "default-src 'self' 'unsafe-inline'" # HDR002 (unsafe-inline)
+    headers["X-Frame-Options"] = "ALLOWALL" # HDR002 (not DENY / SAMEORIGIN)
+  end
+end
+
 # Hardcoded cipher IVs (CRY004): a fixed string assigned to .iv is
 # reused for every message.
 cipher = OpenSSL::Cipher.new('aes-256-cbc')

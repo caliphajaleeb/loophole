@@ -323,6 +323,10 @@ CACHE_VERSION = 91
 # silent Html.Raw() calls wrapping dynamic values are now reported and
 # caches need rescanning.
 CACHE_VERSION = 92
+# v96: HDR002 now checks Ruby files (issue #854), so previously silent
+# response.headers[...] assignments with weak values in Rails
+# controllers are now reported and caches need rescanning.
+CACHE_VERSION = 96
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -15297,7 +15301,10 @@ def rule_HDR002(ctx):
     one year (or missing entirely), a CSP containing 'unsafe-inline'
     / 'unsafe-eval', and an X-Frame-Options value other than DENY /
     SAMEORIGIN. Same languages and entrypoint gating as HDR001
-    (js/py/go); PHP (issue #853) has no framework entrypoint to
+    (js/py/go); Ruby (issue #854) gates on a Rails controller class
+    (a class inheriting ApplicationController /
+    ActionController::Base) setting response.headers[...] /
+    headers[...]; PHP (issue #853) has no framework entrypoint to
     gate on, so a file counts when it sends one of the three headers
     with a header() call — a Location: redirect alone is not a
     security header. A bare mention in a comment stays silent.
@@ -15317,6 +15324,16 @@ def rule_HDR002(ctx):
         if not re.search(r"ListenAndServe(TLS)?\s*\(|ServeTLS\s*\(|http\.Server\s*\{|"
                          r"http\.HandleFunc\s*\(|(?:http|mux)\.Handle\s*\(|"
                          r"mux\.NewRouter\s*\(|http\.NewServeMux\s*\(", text):
+            return []
+    elif ctx.lang == "rb":
+        # Rails: a controller class inheriting ApplicationController /
+        # ActionController::Base. The per-line loop below only judges
+        # response.headers[...] / headers[...] assignments, so a
+        # controller that never sets one of the three headers stays
+        # silent.
+        if not re.search(
+                r"class\s+\w+\s*<\s*(?:ApplicationController|"
+                r"ActionController::Base)\b", text):
             return []
     elif ctx.lang == "php":
         # PHP has no framework entrypoint to gate on: a file that sends
@@ -19541,7 +19558,7 @@ RULES = [
     ("LOG002", ("js", "py", "go", "php", "rb", "cs"), rule_LOG002),
     ("LDAP001", ("js", "py", "php", "rb", "cs", "rs"), rule_LDAP001),
     ("HDR001", ("js", "py", "go", "php", "cs", "rs"), rule_HDR001),
-    ("HDR002", ("js", "py", "go", "php"), rule_HDR002),
+    ("HDR002", ("js", "py", "go", "php", "rb"), rule_HDR002),
     ("SSTI001", ("js", "py", "go", "php", "rb", "rs"), rule_SSTI001),
     ("COOKIE001", ("js", "py", "php", "rb", "rs"), rule_COOKIE001),
     ("RAND004", ("php",), rule_RAND004),
