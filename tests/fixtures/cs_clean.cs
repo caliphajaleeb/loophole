@@ -437,4 +437,34 @@ public async Task RenderFixedTemplate(HttpRequest Request)
     var compiled = RazorEngine.Engine.Razor.RunCompile("<h1>Hello</h1>", "key", null, null);
     var parsedRazor = RazorEngine.Engine.Razor.Parse("<h1>Hello</h1>", null);
     var withModel = Scriban.Template.Parse("<h1>{{ name }}</h1>").Render(new { name = Request.Query["name"] });
+
+// --- Issue #700: EVAL001 stays silent for constant scripts ---
+public async Task<object> EvalConstant()
+{
+    return await CSharpScript.EvaluateAsync<object>("1+1");
+}
+
+public async Task<int> EvalConstantVerbatim()
+{
+    return await CSharpScript.EvaluateAsync<int>(@"1+1");
+}
+
+public async Task<object> EvalCreateConstant()
+{
+    var script = CSharpScript.Create("1+1");
+    return await script.RunAsync();
+}
+
+public async Task<object> EvalUnrelatedRunAsync()
+{
+    var job = new Job();
+    return await job.RunAsync();
+}
+
+public async Task<object> EvalCommentOnly()
+{
+    // CSharpScript.EvaluateAsync(userCode) in a comment is not code
+    var note = "CSharpScript.EvaluateAsync(userCode) in a string is not code";
+    return await CSharpScript.EvaluateAsync<object>("1+1");
+}
 }

@@ -221,6 +221,9 @@ def _compile_table(table):
 # v61: LOG002 now checks C# files (issue #703), so previously silent
 # ILogger / Serilog calls with user input interpolated or concatenated
 # into the message are now reported.
+# v62: SEC001/SEC002 now flag hardcoded secrets with numeric/`_N`-suffixed
+# names (issue #769), so previously silent `password2` / `api_key_2`
+# assignments are now reported.
 # v63: DBG001 now checks C# files (issue #783), so a previously silent
 # unconditional UseDeveloperExceptionPage() call is now reported and
 # v64: TIMEOUT001 now checks JavaScript fetch/axios calls (issue #302),
@@ -389,6 +392,10 @@ CACHE_VERSION = 140
 # silent Node http.Server starts with no timeout are now reported
 # and caches need rescanning.
 CACHE_VERSION = 141
+# v126: EVAL001 now checks C# files (issue #700), so previously silent
+# CSharpScript.EvaluateAsync / Create calls with user-controlled code
+# are now reported and caches need rescanning.
+CACHE_VERSION = 126
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -7897,8 +7904,118 @@ def rule_CRY004(ctx):
 # EVAL — dynamic code execution
 # ---------------------------------------------------------------------------
 
+def _eval001_cs_dynamic(ctx, code, i):
+    """(taint_var, taint_src) when a C# script string is dynamic, else None.
+
+    A literal script string stays silent; a tainted variable, a
+    `$"..."` interpolation, a concatenation, a string.Format build, or
+    any other bare identifier (a plain variable, like the bare-variable
+    fallback in the main branch) counts as dynamic. Verbatim strings
+    (@"..." / $@"...") are literals too, so they are normalised before
+    the literal and identifier checks — a literal that merely contains
+    letters ("SELECT ...") must never flag.
+    """
+    if not code:
+        return None
+    norm = re.sub(r'\$?@"(?:""|[^"])*"', '""', code)
+    if is_single_string_literal(norm):
+        return None
+    taint_var, taint_src = ctx.flow(code, i)
+    bare = re.sub(r'\$?"(?:\\.|[^"\\])*"', '""', norm)
+    bare = re.sub(r"'(?:\\.|[^'\\])*'", "''", bare)
+    dynamic = (taint_var or taint_src
+               or _cs_interp_present(code)
+               or re.search(r'"\s*\+\s*|\+\s*"', code)
+               or "string.Format(" in code
+               or "String.Format(" in code
+               or code in ctx.formatted_at(i)
+               or re.search(r"[A-Za-z_]\w*", bare))
+    if not dynamic:
+        return None
+    return taint_var, taint_src
+
+
+def _eval001_cs(ctx):
+    """C# branch (issue #700): Roslyn CSharpScript evaluation of a
+    dynamic string — EvaluateAsync<T>(code), Create(code), and RunAsync()
+    on a script created from dynamic code.
+
+    CSharpScript.EvaluateAsync<T>(code) / CSharpScript.Create(code)
+    compile and run a C# string at runtime with full access to the
+    process, so feeding them user input is exactly the same hole as
+    evaluating user input. A constant script string stays silent, as does RunAsync() on
+    a script created from a literal or on an unrelated object.
+    """
+    out = []
+    if not _gated_search(r"CSharpScript|EvaluateAsync",
+                         "\n".join(ctx.lines)):
+        return out
+    # First pass: variables holding a script created from dynamic code,
+    # so a later `script.RunAsync()` flags even though the code argument
+    # lives on the Create line.
+    script_vars = set()
+    for i, line in enumerate(ctx.lines, 1):
+        code = _code_line(line, "cs")
+        m = re.search(
+            r"(?<![\w.])([A-Za-z_]\w*)\s*=\s*CSharpScript\s*\.\s*Create\s*\(",
+            code)
+        if not m:
+            continue
+        args = call_args(code, r"CSharpScript\s*\.\s*Create")
+        if args is None:
+            continue
+        first = _first_arg(args)
+        if first is not None and _eval001_cs_dynamic(ctx, first, i):
+            script_vars.add(m.group(1))
+    for i, line in enumerate(ctx.lines, 1):
+        code = _code_line(line, "cs")
+        for name, pat in (
+                ("EvaluateAsync",
+                 r"CSharpScript\s*\.\s*EvaluateAsync(?:\s*<[^>]*>)?"),
+                ("EvaluateAsync",
+                 r"(?<![\w.])EvaluateAsync(?:\s*<[^>]*>)?"),
+                ("Create", r"CSharpScript\s*\.\s*Create")):
+            for args in call_args_all(code, pat):
+                first = _first_arg(args)
+                if first is None:
+                    continue
+                flow = _eval001_cs_dynamic(ctx, first, i)
+                if flow is None:
+                    continue
+                taint_var, taint_src = flow
+                out.append(ctx.hit(
+                    "EVAL001", "critical",
+                    f"CSharpScript.{name}() with dynamic input", i,
+                    f"CSharpScript.{name}() compiles and runs a C# string "
+                    "at runtime with full access to the process — a "
+                    "user-controlled string is arbitrary code execution.",
+                    "Never evaluate user input as C# code. Use a proper "
+                    "expression parser or an allowlist of permitted "
+                    "operations instead.",
+                    taint=_taint_note(taint_var, taint_src,
+                                     f"CSharpScript.{name}()")))
+        m = re.search(r"(?<![\w.])([A-Za-z_]\w*)\s*\.\s*RunAsync\s*\(", code)
+        if m and m.group(1) in script_vars:
+            out.append(ctx.hit(
+                "EVAL001", "critical",
+                "RunAsync() on a script built from dynamic input", i,
+                "This script was created from a user-controlled string "
+                "(CSharpScript.Create(...)), so running it executes "
+                "attacker-controlled C# code.",
+                "Never evaluate user input as C# code. Use a proper "
+                "expression parser or an allowlist of permitted "
+                "operations instead."))
+    return out
+
+
 def rule_EVAL001(ctx):
-    """eval() / exec() / compile() with dynamic input (exec/compile: Python only)."""
+    """eval() / exec() / compile() with dynamic input (exec/compile: Python only).
+
+    C#: Roslyn CSharpScript.EvaluateAsync / Create with a dynamic code
+    string, and RunAsync() on a script created from one (issue #700).
+    """
+    if ctx.lang == "cs":
+        return _eval001_cs(ctx)
     out = []
     # eval() everywhere; exec()/compile() are Python builtins — in JS exec
     # means child_process (CMD001's territory) and PHP has no such builtins.
@@ -21524,7 +21641,7 @@ RULES = [
     ("CRY007", ("js", "py", "cs", "php", "go", "rb", "rs"), rule_CRY007),
     ("CRY003", ("js", "py", "go", "php", "cs"), rule_CRY003),
     ("CRY004", ("js", "py", "go", "php", "rb", "cs", "rs"), rule_CRY004),
-    ("EVAL001", ("js", "py", "go", "php"), rule_EVAL001),
+    ("EVAL001", ("js", "py", "go", "php", "cs"), rule_EVAL001),
     ("EVAL002", ("js",), rule_EVAL002),
     ("EVAL003", ("php",), rule_EVAL003),
     ("EVAL004", ("rb",), rule_EVAL004),

@@ -378,7 +378,7 @@ EXPECTED = {
                      "SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "CRY004", "CRY006", "CRY007", "REDOS001", "ZIP001", "LOG001", "LOG002", "SSRF001", "XPATH001", "XSS007", "REDOS002", "TIMEOUT001", "UPL001", "BIND001", "SSTI001", "CORS002", "CSRF002", "DBG001", "AUTH001", "CMP001", "SEC007", "COOKIE001", "XSS005", "HDR002"},
     "ruby_vuln.erb": {"CMD005", "SQLI005", "EVAL004", "DESER003", "RAND005", "XSS007", "SSTI001", "MASS001", "XSS005"},    "cs_vuln.cs": {"CRY004", "CRY005", "SEC006", "CMD006", "SQLI006", "XSS008", "DESER004", "TLS005", "LOG001",
                    "SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "CRY001", "CRY002", "CRY003",
-                   "CRY006", "CRY007", "AUTH001", "NOSQL001", "HDR001", "EXC001", "LDAP001", "UPL001", "PATH002", "REDIR001", "JWT001", "SSRF001", "BIND001", "JWT002", "TIMEOUT001", "XPATH001", "XXE001", "TLS002", "CLEAR001", "LOG002", "CMP001", "DBG001", "CRLF001", "ZIP001", "PERM001", "DESER001", "ASSERT001", "DISP001", "XSS005", "DOS001", "SSH001", "CORS002", "SSTI001"},
+                   "CRY006", "CRY007", "AUTH001", "NOSQL001", "HDR001", "EXC001", "LDAP001", "UPL001", "PATH002", "REDIR001", "JWT001", "SSRF001", "BIND001", "JWT002", "TIMEOUT001", "XPATH001", "XXE001", "TLS002", "CLEAR001", "LOG002", "CMP001", "DBG001", "CRLF001", "ZIP001", "PERM001", "DESER001", "ASSERT001", "DISP001", "EVAL001", "XSS005", "DOS001", "SSH001", "CORS002", "SSTI001"},
     "cs_razor_vuln.cshtml": {"XSS005"},
     "rs_vuln.rs": {"SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "SEC006",
                    "SQLI007", "CMD007", "TLS001", "TLS003", "CRY001", "CRY002", "CRY006",
@@ -460,7 +460,7 @@ PINNED_MATRIX = {
     ("DISP001", "cs"), ("DISP001", "go"), ("DISP001", "php"), ("DISP001", "py"), ("DISP001", "rb"), ("DOCK001", "docker"), ("DOCK002", "docker"),
     ("DOCK003", "docker"), ("DOCK004", "docker"), ("DOCK005", "docker"), ("DOS001", "go"), ("DOS001", "py"), ("DOS001", "cs"), ("DOS001", "js"), ("PLG001", "go"), ("LIB002", "rs"),
     ("ERR001", "go"), ("ERR001", "js"), ("ERR001", "php"), ("ERR001", "py"), ("ERR001", "rb"),
-    ("EVAL001", "go"), ("EVAL001", "js"), ("EVAL001", "php"), ("EVAL001", "py"),
+    ("EVAL001", "cs"), ("EVAL001", "go"), ("EVAL001", "js"), ("EVAL001", "php"), ("EVAL001", "py"),
     ("EVAL002", "js"), ("EVAL003", "php"), ("EVAL004", "rb"), ("EVAL005", "js"),
     ("EVAL006", "py"), ("EVAL007", "rb"), ("EVAL008", "js"), ("EVAL009", "php"), ("LIB001", "py"), ("EXC001", "cs"), ("EXC001", "go"), ("EXC001", "js"), ("EXC001", "php"), ("EXC001", "py"), ("EXTRACT001", "js"), ("EXTRACT001", "py"),
     ("HDR001", "go"), ("HDR001", "js"), ("HDR001", "php"), ("HDR001", "py"),
@@ -13399,20 +13399,20 @@ class TestCache(unittest.TestCase):
         Kubernetes checks, and to 139 when CORS002 was ported
         to C# (issue #781), and to 140 when SSTI001 was ported
         to C# (issue #705), and to 141 when TMO001 was ported
-        to JavaScript (issue #857); the version-3
+        to JavaScript (issue #857), and to 126 when EVAL001 was ported
+        to C# (issue #700); the version-3
         rejection behaviour is unchanged."""
         sys.path.insert(0, ROOT)
         import loophalt
-        self.assertEqual(loophalt.CACHE_VERSION, 141,
-                         "CACHE_VERSION must be 141 after the TMO001 JS port (issue #857) landed on top of the SSTI001 C# port (issue #705) landed on top of the CORS002 C# port (issue #781) landed on top of the LIB002 Rust rule (issue #859) landed on top of Python taint learned function scope (issue #389) landed on top of the SES001 Python port (issue #927) landed on top of the SSH001 C# port (issue #711) landed on top of the DOS001 JavaScript port (issue #917) landed on top of the DOS001 C# port (issue #920) landed on top of the PATH003 JavaScript port (issue #923) landed on top of HDR002's Ruby gate widened to ActionController::API (issue #854 follow-up) landed on top of the XSS005 PHP/Blade port (issue #913) landed on top of the DOS001 Python port (issue #916) landed on top of the HDR002 Ruby port (issue #854) landed on top of the MASS001 Rust port (issue #915) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
+        self.assertEqual(loophalt.CACHE_VERSION, 126,
+                         "CACHE_VERSION must be 126 after the EVAL001 C# port (issue #700) landed on top of the TMO001 JS port (issue #857) landed on top of the SSTI001 C# port (issue #705) landed on top of the CORS002 C# port (issue #781) landed on top of the LIB002 Rust rule (issue #859) landed on top of Python taint learned function scope (issue #389) landed on top of the SES001 Python port (issue #927) landed on top of the SSH001 C# port (issue #711) landed on top of the DOS001 JavaScript port (issue #917) landed on top of the DOS001 C# port (issue #920) landed on top of the PATH003 JavaScript port (issue #923) landed on top of HDR002's Ruby gate widened to ActionController::API (issue #854 follow-up) landed on top of the XSS005 PHP/Blade port (issue #913) landed on top of the DOS001 Python port (issue #916) landed on top of the HDR002 Ruby port (issue #854) landed on top of the MASS001 Rust port (issue #915) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
                          "(issue #853) landed on top of the XSS005 Ruby port "
                          "(issue #847) landed on top of the SES001 addition "
                          "(issue #720) landed on top of the PERM001 C# port "
                          "(issue #839) landed on top of the XPATH001 Rust port "
                          "(issue #837) landed on top of the CMP001 C# port "
                          "(issue #693) landed on top of the TLS002 Rust port "
-                         "(issue #841) landed on top of the XSS005 Python port "
-                         "(issue #849) landed on top of the SEC007 Ruby port "
+                         "(issue #841) landed on top of the XSS005 Python port "                         "(issue #849) landed on top of the SEC007 Ruby port "
                          "(issue #719) landed on top of concatenation fixes "
                          "(issues #724/#725) on top of the CORS002 Rust port "
                          "(issue #782) landed on top of the CSRF001 Rust port "
@@ -17694,6 +17694,98 @@ class TestIssue580Bind001RubyHost(unittest.TestCase):
         for src in cases:
             with self.subTest(src=src.strip()):
                 self.assertEqual(self._bind_lines(src), [])
+
+
+class TestIssue700Eval001CSharp(unittest.TestCase):
+    """EVAL001 ported to C# (issue #700): Roslyn CSharpScript evaluation
+    of a dynamic string must fire critical, while a constant script,
+    a verbatim literal, a RunAsync() on a literal-built script, and a
+    RunAsync() on an unrelated object stay silent."""
+
+    _IMPORTS = ("using Microsoft.CodeAnalysis.CSharp.Scripting;\n"
+                "using System.Threading.Tasks;\n")
+
+    def _eval_lines(self, src):
+        with tempfile.NamedTemporaryFile(suffix=".cs", mode="w",
+                                         delete=False) as tmp:
+            tmp.write(self._IMPORTS + src)
+            path = tmp.name
+        try:
+            _code, findings = scan(path)
+        finally:
+            os.unlink(path)
+        return [f["line"] for f in findings if f["rule_id"] == "EVAL001"]
+
+    def test_csharp_dynamic_code_positive_cases(self):
+        # (source, expected EVAL001 lines; the two _IMPORTS lines shift
+        # everything by 2, so a one-line case fires on line 3)
+        cases = [
+            # tainted variable / bare variable (eval(x) semantics)
+            ('var r = await CSharpScript.EvaluateAsync<object>(userFormula);\n', [3]),
+            ('var r = await CSharpScript.EvaluateAsync<int>(code);\n', [3]),
+            # tainted assignment and direct source
+            ('var code = Request.Query["code"];\n'
+             'var r = await CSharpScript.EvaluateAsync<int>(code);\n', [4]),
+            ('var r = await CSharpScript.EvaluateAsync<object>(Request.Query["code"]);\n', [3]),
+            # interpolation, concatenation, string.Format
+            ('var r = await CSharpScript.EvaluateAsync<object>($"return {name};");\n', [3]),
+            ('var r = await CSharpScript.EvaluateAsync<object>("return " + suffix);\n', [3]),
+            ('var r = await CSharpScript.EvaluateAsync<object>(string.Format("return {0};", op));\n', [3]),
+            # non-generic form and bare EvaluateAsync via using static
+            ('var r = await CSharpScript.EvaluateAsync(code);\n', [3]),
+            ('var r = await EvaluateAsync<object>(code);\n', [3]),
+            # Create with dynamic code, and RunAsync on that script
+            ('var script = CSharpScript.Create(userCode);\n'
+             'var r = await script.RunAsync();\n', [3, 4]),
+            ('var script = CSharpScript.Create(Request.Query["code"]);\n'
+             'var r = await script.RunAsync();\n', [3, 4]),
+        ]
+        for src, expected in cases:
+            with self.subTest(src=src.strip().splitlines()[-1]):
+                self.assertEqual(self._eval_lines(src), expected,
+                                 f"EVAL001 lines mismatch for: {src.strip()}")
+
+    def test_csharp_constant_code_negative_cases(self):
+        cases = [
+            'var r = await CSharpScript.EvaluateAsync<object>("1+1");\n',
+            'var r = await CSharpScript.EvaluateAsync<int>(@"1+1");\n',
+            'var r = await CSharpScript.Create("1+1");\n',
+            # RunAsync on a script built from a literal, and on an
+            # unrelated object, are not script evaluation of input.
+            'var script = CSharpScript.Create("1+1");\n'
+            'var r = await script.RunAsync();\n',
+            'var job = new Job();\n'
+            'var r = await job.RunAsync();\n',
+            # a sink named only in a comment or a string is not code
+            '// var r = await CSharpScript.EvaluateAsync<object>(userCode);\n',
+            'var note = "CSharpScript.EvaluateAsync(userCode)";\n',
+        ]
+        for src in cases:
+            with self.subTest(src=src.strip().splitlines()[-1]):
+                self.assertEqual(self._eval_lines(src), [],
+                                 f"EVAL001 must stay silent for: {src.strip()}")
+
+    def test_cs_eval001_fixture_lines(self):
+        """Issue #700: every EVAL001-marked line in cs_vuln.cs fires
+        EVAL001, and no other line in the fixture does."""
+        _code, findings = scan(os.path.join(FIX, "cs_vuln.cs"))
+        eval_lines = {f["line"] for f in findings
+                      if f["rule_id"] == "EVAL001"}
+        with open(os.path.join(FIX, "cs_vuln.cs"),
+                  encoding="utf-8") as fh:
+            lines = fh.readlines()
+        expected_lines = {
+            i for i, line in enumerate(lines, 1)
+            if "// EVAL001" in line
+        }
+        self.assertEqual(
+            eval_lines, expected_lines,
+            "EVAL001 fixture lines mismatch: "
+            f"missing {sorted(expected_lines - eval_lines)}, "
+            f"extra {sorted(eval_lines - expected_lines)}")
+        self.assertEqual(
+            {f["severity"] for f in findings
+             if f["rule_id"] == "EVAL001"}, {"critical"})
 
 
 class TestIssue695Bind001CSharp(unittest.TestCase):

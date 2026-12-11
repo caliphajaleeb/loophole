@@ -450,4 +450,58 @@ public async Task RenderUserTemplate(HttpRequest Request)
     var parsed2 = Scriban.Template.Parse("Hello " + userTemplate); // SSTI001 (Scriban, concat)
     var compiled = RazorEngine.Engine.Razor.RunCompile(userTemplate, "key", null, null); // SSTI001 (RazorEngine)
     var parsedRazor = RazorEngine.Engine.Razor.Parse(userTemplate, null); // SSTI001 (RazorEngine Parse)
+
+// --- Issue #700: EVAL001 ported to C# — Roslyn CSharpScript evaluation ---
+public async Task<object> EvalUserFormula(string userFormula)
+{
+    return await CSharpScript.EvaluateAsync<object>(userFormula); // EVAL001
+}
+
+public async Task<int> EvalTaintedQuery()
+{
+    var code = Request.Query["code"];
+    return await CSharpScript.EvaluateAsync<int>(code); // EVAL001
+}
+
+public async Task<object> EvalInterpolated(string name)
+{
+    return await CSharpScript.EvaluateAsync<object>($"return {name};"); // EVAL001
+}
+
+public async Task<object> EvalConcatenated(string suffix)
+{
+    return await CSharpScript.EvaluateAsync<object>("return " + suffix); // EVAL001
+}
+
+public async Task<object> EvalFormatted(string op)
+{
+    return await CSharpScript.EvaluateAsync<object>(string.Format("return {0};", op)); // EVAL001
+}
+
+public async Task<object> EvalDirectSource()
+{
+    return await CSharpScript.EvaluateAsync<object>(Request.Query["code"]); // EVAL001
+}
+
+public async Task<object> EvalNonGeneric(string code)
+{
+    return await CSharpScript.EvaluateAsync(code); // EVAL001
+}
+
+public async Task<object> EvalBare(string code)
+{
+    return await EvaluateAsync<object>(code); // EVAL001
+}
+
+public async Task<object> EvalCreateRun(string userCode)
+{
+    var script = CSharpScript.Create(userCode); // EVAL001
+    return await script.RunAsync(); // EVAL001
+}
+
+public async Task<object> EvalCreateTainted()
+{
+    var script = CSharpScript.Create(Request.Query["code"]); // EVAL001
+    return await script.RunAsync(); // EVAL001
+}
 }
