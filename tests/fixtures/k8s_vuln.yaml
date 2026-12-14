@@ -1,4 +1,4 @@
-# Vulnerable Kubernetes fixture — KUB001..KUB004 must each fire.
+# Vulnerable Kubernetes fixture — KUB001..KUB004 and KUB013 must each fire.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,6 +7,7 @@ spec:
   template:
     spec:
       hostNetwork: true
+      shareProcessNamespace: true
       containers:
         - name: web
           image: nginx

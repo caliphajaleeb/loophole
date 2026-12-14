@@ -23948,6 +23948,28 @@ def rule_KUB004(ctx):
     return out
 
 
+def rule_KUB013(ctx):
+    """Pod containers share one process namespace."""
+    out = []
+    for number, path, value in _yaml_block_values(ctx):
+        if not path or path[-1] != "shareProcessNamespace":
+            continue
+        if value in ("true", "True", "TRUE"):
+            out.append(ctx.hit(
+                "KUB013", "medium",
+                "Pod shares the process namespace between containers "
+                "(shareProcessNamespace: true)", number,
+                "Sharing the process namespace lets every container "
+                "in the pod see, signal and (subject to capabilities) "
+                "ptrace its neighbours' processes, so a compromised "
+                "sidecar can reach the main container's processes and "
+                "any secrets in their memory or /proc/<pid>/environ.",
+                "Remove shareProcessNamespace (it defaults to false) "
+                "so each container keeps its own PID namespace; share "
+                "data through a volume or the network instead."))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Wave 3 (competitor study §3 remainder): Brakeman's Rails XSS idiom,
 # Bearer-style browser-storage / postMessage checks, Gosec's pprof
@@ -24341,6 +24363,7 @@ RULES = [
     ("KUB004", ("yaml",), rule_KUB004),
     ("KUB007", ("yaml",), rule_KUB007),
     ("KUB006", ("yaml",), rule_KUB006),
+    ("KUB013", ("yaml",), rule_KUB013),
     ("XPATH001", ("js", "py", "php", "rb", "cs", "rs"), rule_XPATH001),
     ("SES001", ("php", "py", "rb"), rule_SES001),
 
@@ -24394,7 +24417,7 @@ RULE_CWE = {
     # unpinned images (CWE-829).
     "TF001": "CWE-732", "TF002": "CWE-200", "TF003": "CWE-311",
     "TF004": "CWE-284", "TF007": "CWE-306", "TF012": "CWE-200", "TF011": "CWE-284", "KUB001": "CWE-250", "KUB002": "CWE-250",
-    "KUB003": "CWE-200", "KUB004": "CWE-829", "KUB007": "CWE-693", "KUB006": "CWE-250",
+    "KUB003": "CWE-200", "KUB004": "CWE-829", "KUB007": "CWE-693", "KUB006": "CWE-250", "KUB013": "CWE-200",
     # SQL injection (CWE-89).
     "SQLI001": "CWE-89", "SQLI002": "CWE-89", "SQLI003": "CWE-89",
     "SQLI004": "CWE-89", "SQLI005": "CWE-89", "SQLI006": "CWE-89", "SQLI007": "CWE-89",
