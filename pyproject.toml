@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "loophalt"
 version = "1.4.0"
-description = "Zero-dependency static security scanner for JS/TS, Python, Go, PHP, Ruby, Rust, C#, Terraform, Kubernetes and Dockerfiles - 182 rules, priority scores, taint tracking, SARIF output."
+description = "Zero-dependency static security scanner for JS/TS, Python, Go, PHP, Ruby, Rust, C#, Terraform, Kubernetes and Dockerfiles - 183 rules, priority scores, taint tracking, SARIF output."
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }

@@ -155,7 +155,22 @@ resource "google_sql_database_instance" "db" {
       # authorized_networks {
       #   value = "0.0.0.0/0"
       # }
+      require_ssl = true
+      # require_ssl = false
     }
+  }
+}
+
+# Encrypted-only ssl_mode, commented-out and string-literal forms must
+# stay silent, as must the attribute outside ip_configuration.
+resource "google_sql_database_instance" "encrypted" {
+  settings {
+    ip_configuration {
+      ssl_mode    = "ENCRYPTED_ONLY"
+      # ssl_mode  = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"
+      description = "require_ssl = false"
+    }
+    require_ssl = false
   }
 }
 

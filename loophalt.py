@@ -30621,6 +30621,85 @@ def rule_TF024(ctx):
             auth_base = None
     return out
 
+def rule_TF029(ctx):
+    """Cloud SQL instance that does not require SSL connections."""
+    if ctx.lang != "tf":
+        return []
+    out = []
+    attr_pat = re.compile(
+        r'\brequire_ssl\s*=\s*false\b'
+        r'|\bssl_mode\s*=\s*"ALLOW_UNENCRYPTED_AND_ENCRYPTED"')
+    depth = 0
+    resource_base = None
+    ip_base = None
+    for i, line in _iac_lines(ctx):
+        # Drop string literals and trailing comments for the block
+        # structure, so quoted or commented-out braces cannot open
+        # or close a block.
+        code = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
+        code = re.sub(r"'(?:\\.|[^'\\])+'", "''", code)
+        code = re.split(r"#|//", code, 1)[0]
+        if resource_base is None:
+            m = re.search(
+                r'^\s*resource\s+"google_sql_database_instance"'
+                r'\s+"[^"]+"\s*\{', line)
+            if m:
+                resource_base = depth
+        if resource_base is not None and ip_base is None:
+            m = re.search(r"\bip_configuration\s*\{", code)
+            if m:
+                before = code[:m.start()]
+                # Brace depth just outside the ip_configuration
+                # block, counting any blocks opened earlier on the
+                # same line.
+                ip_base = (depth + before.count("{")
+                           - before.count("}"))
+        if resource_base is not None and ip_base is not None:
+            m = attr_pat.search(line)
+            if m:
+                # The match must be real code: not inside a string
+                # literal and not after a comment marker. (The
+                # ssl_mode value itself is a string, so the check
+                # runs on the prefix before the attribute name.)
+                prefix = line[:m.start()]
+                in_string = False
+                commented = False
+                pos = 0
+                while pos < len(prefix):
+                    char = prefix[pos]
+                    if in_string:
+                        if char == "\\":
+                            pos += 1
+                        elif char == '"':
+                            in_string = False
+                    elif char == '"':
+                        in_string = True
+                    elif char == "#" or prefix[pos:pos + 2] == "//":
+                        commented = True
+                        break
+                    pos += 1
+                if not in_string and not commented:
+                    out.append(ctx.hit(
+                        "TF029", "high",
+                        "Cloud SQL instance does not require SSL "
+                        "(require_ssl = false)", i,
+                        "require_ssl = false (newer spelling: "
+                        'ssl_mode = "ALLOW_UNENCRYPTED_AND_ENCRYPTED") '
+                        "in a google_sql_database_instance "
+                        "ip_configuration accepts unencrypted database "
+                        "connections, exposing credentials and query "
+                        "data on the network path (CWE-319).",
+                        "Require SSL so only encrypted connections "
+                        "are accepted: set require_ssl = true (or "
+                        'ssl_mode = "ENCRYPTED_ONLY").'))
+        depth += code.count("{") - code.count("}")
+        if ip_base is not None and depth <= ip_base:
+            ip_base = None
+        if resource_base is not None and depth <= resource_base:
+            resource_base = None
+            ip_base = None
+    return out
+
 
 def rule_TF006(ctx):
     """EKS cluster with a public API endpoint."""
@@ -32691,6 +32770,7 @@ RULES = [
     ("TF021", ("tf",), rule_TF021),
     ("TF022", ("tf",), rule_TF022),
     ("TF024", ("tf",), rule_TF024),
+    ("TF029", ("tf",), rule_TF029),
     ("TF005", ("tf",), rule_TF005),
     ("TF006", ("tf",), rule_TF006),
     ("TF010", ("tf",), rule_TF010),
@@ -32781,7 +32861,7 @@ RULE_CWE = {
     # wildcard IAM (CWE-284), privileged containers (CWE-250),
     # unpinned images (CWE-829).
     "TF001": "CWE-732", "TF002": "CWE-200", "TF003": "CWE-311",
-    "TF004": "CWE-284", "TF007": "CWE-306", "TF012": "CWE-200", "TF011": "CWE-284", "TF016": "CWE-311", "KUB001": "CWE-250", "KUB002": "CWE-250", "TF020": "CWE-200", "TF021": "CWE-319", "TF022": "CWE-200", "TF024": "CWE-200", "TF010": "CWE-320", "TF009": "CWE-918", "TF013": "CWE-778", "TF014": "CWE-200", "TF019": "CWE-732", "TF017": "CWE-311", "TF018": "CWE-200", "TF015": "CWE-284", "TF023": "CWE-311",
+    "TF004": "CWE-284", "TF007": "CWE-306", "TF012": "CWE-200", "TF011": "CWE-284", "TF016": "CWE-311", "KUB001": "CWE-250", "KUB002": "CWE-250", "TF020": "CWE-200", "TF021": "CWE-319", "TF022": "CWE-200", "TF024": "CWE-200", "TF029": "CWE-319", "TF010": "CWE-320", "TF009": "CWE-918", "TF013": "CWE-778", "TF014": "CWE-200", "TF019": "CWE-732", "TF017": "CWE-311", "TF018": "CWE-200", "TF015": "CWE-284", "TF023": "CWE-311",
     "KUB003": "CWE-200", "KUB004": "CWE-829", "KUB007": "CWE-693", "KUB006": "CWE-250",
     "KUB016": "CWE-250", "KUB018": "CWE-250", "KUB019": "CWE-250", "KUB020": "CWE-250", "TF005": "CWE-200", "KUB005": "CWE-250",
     "TF006": "CWE-200",

@@ -162,6 +162,22 @@ resource "google_sql_database_instance" "db" {
   }
 }
 
+resource "google_sql_database_instance" "cleartext" {
+  settings {
+    ip_configuration {
+      require_ssl = false
+    }
+  }
+}
+
+resource "google_sql_database_instance" "cleartext_new" {
+  settings {
+    ip_configuration {
+      ssl_mode = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"
+    }
+  }
+}
+
 # TF002: the open range sits on its own line of a multi-line list, in
 # the IPv6 list, and in a standalone ingress-rule resource.
 resource "aws_security_group" "ssh" {

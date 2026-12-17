@@ -360,7 +360,7 @@ EXPECTED = {
     # path argument to a file sink counts as user-influenced there.
     "mktemp_vuln.js": {"PATH003", "PATH001"},
     "mktemp_vuln.php": {"PATH003", "PATH001"},
-    "tf_vuln.tf": {"SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "SEC006", "TF001", "TF002", "TF003", "TF004", "TF007", "TF012", "TF011", "TF016", "TF020", "TF021", "TF022", "TF024", "TF005", "TF006", "TF010", "TF009", "TF013", "TF014", "TF019", "TF017", "TF018", "TF015", "TF023", "TF008"},
+    "tf_vuln.tf": {"SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "SEC006", "TF001", "TF002", "TF003", "TF004", "TF007", "TF012", "TF011", "TF016", "TF020", "TF021", "TF022", "TF024", "TF029", "TF005", "TF006", "TF010", "TF009", "TF013", "TF014", "TF019", "TF017", "TF018", "TF015", "TF023", "TF008"},
     "k8s_vuln.yaml": {"KUB016", "KUB006", "KUB007", "KUB001", "KUB002", "KUB003", "KUB004", "SEC001", "SEC002", "SEC003", "SEC004", "SEC005", "SEC006", "KUB018", "KUB019", "KUB020", "KUB005", "KUB009", "KUB011", "KUB010", "KUB012", "KUB015", "KUB013", "KUB014", "KUB017", "KUB008"},
     "go_vuln.go": {"SEC006", "SEC001", "SEC002", "SEC005", "SQLI003", "CMD003", "CRY003", "CRY004", "RAND003",
                    "TLS004", "TLS002", "REDOS001", "LOG001", "LOG002", "XSS005", "AUTH001",
@@ -531,7 +531,7 @@ PINNED_MATRIX = {
     ("SSH001", "rs"), ("SSH001", "cs"), ("SSH001", "go"), ("SSH001", "js"), ("SSH001", "php"), ("SSH001", "rb"),
     ("SSRF001", "go"), ("SSRF001", "js"), ("SSRF001", "php"), ("SSRF001", "py"),
     ("SSRF001", "rb"), ("SSRF001", "cs"), ("SSRF001", "rs"), ("SSTI001", "cs"), ("SSTI001", "go"), ("SSTI001", "js"), ("SSTI001", "php"),
-    ("SSTI001", "py"), ("SSTI001", "rb"), ("SSTI001", "rs"), ("TF001", "tf"), ("TF002", "tf"), ("TF003", "tf"), ("TF004", "tf"), ("TF007", "tf"), ("TF012", "tf"), ("TF011", "tf"), ("TF016", "tf"), ("TF020", "tf"), ("TF021", "tf"), ("TF022", "tf"), ("TF024", "tf"),
+    ("SSTI001", "py"), ("SSTI001", "rb"), ("SSTI001", "rs"), ("TF001", "tf"), ("TF002", "tf"), ("TF003", "tf"), ("TF004", "tf"), ("TF007", "tf"), ("TF012", "tf"), ("TF011", "tf"), ("TF016", "tf"), ("TF020", "tf"), ("TF021", "tf"), ("TF022", "tf"), ("TF024", "tf"), ("TF029", "tf"),
     ("TIMEOUT001", "go"), ("TIMEOUT001", "js"), ("TIMEOUT001", "php"), ("TIMEOUT001", "py"), ("TIMEOUT001", "rb"), ("TIMEOUT001", "rs"), ("TLS001", "js"), ("TLS001", "php"), ("TLS001", "py"), ("TF005", "tf"), ("TF006", "tf"), ("TF010", "tf"), ("TF009", "tf"), ("TF013", "tf"), ("TF014", "tf"), ("TF019", "tf"), ("TF017", "tf"), ("TF018", "tf"), ("TF015", "tf"), ("TF023", "tf"), ("TF008", "tf"),
     ("TLS001", "rb"), ("TLS001", "rs"), ("TLS002", "cs"), ("TLS002", "go"), ("TLS002", "js"),
     ("TLS002", "php"), ("TLS002", "py"), ("TLS002", "rb"), ("TLS002", "rs"), ("TLS003", "js"),
@@ -2593,8 +2593,8 @@ class TestFixtures(unittest.TestCase):
         self.assertTrue(results, "SARIF has no results")
         self.assertTrue(all("ruleId" in r for r in results))
         # every rule carries full metadata, not just the ones that fired
-        self.assertEqual(len(rules), 182, "SARIF should list all 182 rules")
-        self.assertEqual(len({r["id"] for r in rules}), 182,
+        self.assertEqual(len(rules), 183, "SARIF should list all 183 rules")
+        self.assertEqual(len({r["id"] for r in rules}), 183,
                          "SARIF rule IDs must be unique")
         for rule in rules:
             with self.subTest(rule=rule["id"]):
@@ -2931,7 +2931,7 @@ class TestFixtures(unittest.TestCase):
         rules = sarif["runs"][0]["tool"]["driver"]["rules"]
         self.assertEqual(sarif["runs"][0]["results"], [])
         validate_sarif(sarif, self)
-        self.assertEqual(len(rules), 182)
+        self.assertEqual(len(rules), 183)
         self.assertTrue(all(
             r.get("fullDescription", {}).get("text", "").strip()
             and r.get("help", {}).get("text", "").strip()
@@ -3392,7 +3392,7 @@ class TestFixtures(unittest.TestCase):
             [sys.executable, SCANNER, "scan", "--rules", "."],
             capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("182 rules total", proc.stdout)
+        self.assertIn("183 rules total", proc.stdout)
         total = re.search(r"\b(\d+) rules total\b", proc.stdout)
         self.assertIsNotNone(total, "--rules output has no rule count")
         with open(os.path.join(ROOT, "action.yml"), encoding="utf-8") as fh:
@@ -3733,8 +3733,8 @@ class TestFixtures(unittest.TestCase):
             capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(proc.returncode, 0)
         ids = sorted(set(re.findall(r"\b[A-Z]+\d{3}\b", proc.stdout)))
-        self.assertEqual(len(ids), 182,
-                         "--rules should list 182 rule IDs")
+        self.assertEqual(len(ids), 183,
+                         "--rules should list 183 rule IDs")
         for rid in ids:
             with self.subTest(rule=rid):
                 proc = subprocess.run(
@@ -25696,6 +25696,78 @@ class TestIssue1127Tf022(unittest.TestCase):
             '  public_network_access_enabled = false\n'
             '}\n'
             'public_network_access_enabled = true\n')), 0)
+
+
+class TestIssue1168Tf029(unittest.TestCase):
+    """Issue #1168: TF029 — google_sql_database_instance whose
+    ip_configuration sets require_ssl = false (or ssl_mode =
+    "ALLOW_UNENCRYPTED_AND_ENCRYPTED") fires, while require_ssl = true,
+    ENCRYPTED_ONLY / TRUSTED_CLIENT_CERTIFICATE_REQUIRED, the attribute
+    outside ip_configuration, commented-out lines and string literals
+    stay silent."""
+
+    def test_issue1168_tf029(self):
+        sys.path.insert(0, ROOT)
+        import loophalt
+
+        def tf29(src):
+            with tempfile.NamedTemporaryFile(
+                    suffix=".tf", mode="w", delete=False) as tmp:
+                tmp.write(src)
+                path = tmp.name
+            try:
+                return [f for f in loophalt.scan_file(path)
+                        if f.rule_id == "TF029"]
+            finally:
+                os.unlink(path)
+
+        def instance(body):
+            return (
+                'resource "google_sql_database_instance" "db" {\n'
+                '  settings {\n'
+                '    ip_configuration {\n'
+                + body +
+                '    }\n'
+                '  }\n'
+                '}\n')
+
+        # The issue's snippet.
+        hits = tf29(instance('      require_ssl = false\n'))
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].severity, "high")
+        # The newer ssl_mode spelling fires too.
+        self.assertEqual(len(tf29(instance(
+            '      ssl_mode = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"\n'))), 1)
+        # Encrypted-only forms stay silent.
+        self.assertEqual(len(tf29(instance(
+            '      require_ssl = true\n'))), 0)
+        self.assertEqual(len(tf29(instance(
+            '      ssl_mode = "ENCRYPTED_ONLY"\n'))), 0)
+        self.assertEqual(len(tf29(instance(
+            '      ssl_mode = "TRUSTED_CLIENT_CERTIFICATE_REQUIRED"\n'))), 0)
+        # Commented-out and string-literal forms stay silent.
+        self.assertEqual(len(tf29(instance(
+            '      # require_ssl = false\n'
+            '      // ssl_mode = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"\n'
+            '      description = "require_ssl = false"\n'))), 0)
+        # The attribute outside ip_configuration stays silent.
+        self.assertEqual(len(tf29(
+            'resource "google_sql_database_instance" "db" {\n'
+            '  settings {\n'
+            '    require_ssl = false\n'
+            '  }\n'
+            '}\n')), 0)
+        # The attribute on an unrelated resource stays silent.
+        self.assertEqual(len(tf29(
+            'resource "google_compute_instance" "vm" {\n'
+            '  ip_configuration {\n'
+            '    require_ssl = false\n'
+            '  }\n'
+            '}\n')), 0)
+        # After the instance block closes, it no longer counts.
+        self.assertEqual(len(tf29(
+            instance('      require_ssl = true\n')
+            + 'require_ssl = false\n')), 0)
 
 
 class TestTf024(unittest.TestCase):

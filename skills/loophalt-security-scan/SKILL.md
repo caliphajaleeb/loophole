@@ -1,11 +1,11 @@
 ---
 name: loophalt-security-scan
-description: Scan code for security vulnerabilities with Loophalt (zero-dependency static scanner, 182 rules, taint tracking) and fix what it finds. Use when the user asks for a security review, a vulnerability scan, "is this code safe", a pre-commit or PR security check, a CI security gate, or an audit for secrets that may have been committed in the past. Covers full scans, diff-only PR scans, and git-history scans, plus the fix-and-rescan loop that proves a finding is gone.
+description: Scan code for security vulnerabilities with Loophalt (zero-dependency static scanner, 183 rules, taint tracking) and fix what it finds. Use when the user asks for a security review, a vulnerability scan, "is this code safe", a pre-commit or PR security check, a CI security gate, or an audit for secrets that may have been committed in the past. Covers full scans, diff-only PR scans, and git-history scans, plus the fix-and-rescan loop that proves a finding is gone.
 ---
 
 # Loophalt Security Scan
 
-Loophalt is a single-file, zero-dependency static security scanner (Python 3.8+, standard library only, no network calls) with 182 rules across JavaScript/TypeScript, Python, Go, PHP, Ruby, C# and Dockerfiles, plus taint tracking that follows user input from its source to a dangerous sink. This skill is the workflow for running it well: pick the right scan mode, read findings from the machine-readable output, fix them with the guidance each finding carries, and prove every fix with a re-scan.
+Loophalt is a single-file, zero-dependency static security scanner (Python 3.8+, standard library only, no network calls) with 183 rules across JavaScript/TypeScript, Python, Go, PHP, Ruby, C# and Dockerfiles, plus taint tracking that follows user input from its source to a dangerous sink. This skill is the workflow for running it well: pick the right scan mode, read findings from the machine-readable output, fix them with the guidance each finding carries, and prove every fix with a re-scan.
 One scan is one pass. A full-repository scan, a diff scan of a pull request, and a history scan of a repository are three separate passes with three separate reports — never merge their findings into one list.
 
 ## Preconditions

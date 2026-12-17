@@ -1,5 +1,5 @@
 name: "Loophalt Security Scan"
-description: "Zero-dependency static security scanner for JS, TS, Python, Go, PHP, Ruby, Rust, C#, Dockerfiles, Terraform and Kubernetes — 182 rules, taint tracking and SARIF upload."
+description: "Zero-dependency static security scanner for JS, TS, Python, Go, PHP, Ruby, Rust, C#, Dockerfiles, Terraform and Kubernetes — 183 rules, taint tracking and SARIF upload."
 author: "Muhamad Raza Haider"
 branding:
   icon: "shield"
